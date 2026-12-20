@@ -14,17 +14,20 @@ app.use(express.json());
 app.use(cookieParser());
 app.use(authMiddleware);
 
-// No-cache headers for static files (prevents mobile caching issues)
-app.use((req, res, next) => {
-  if (req.path.endsWith('.js') || req.path.endsWith('.html') || req.path === '/') {
+// The project directory contains SQLite data. Only serve fixed frontend files.
+function serveAsset(filename) {
+  return (req, res) => {
     res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
     res.set('Pragma', 'no-cache');
     res.set('Expires', '0');
-  }
-  next();
-});
+    res.sendFile(path.join(__dirname, filename));
+  };
+}
 
-app.use(express.static(__dirname));
+app.get(['/', '/index.html'], serveAsset('index.html'));
+app.get('/app.js', serveAsset('app.js'));
+app.get('/colors.js', serveAsset('colors.js'));
+app.get('/stations.js', serveAsset('stations.js'));
 
 // ============ REDIRECTS ============
 
@@ -326,18 +329,15 @@ app.get('/api/leaderboard', requireAuth, (req, res) => {
   }
 });
 
-// Serve index.html for root
-app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
-});
+module.exports = app;
 
-// Start server
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Subway Tracker server running on http://localhost:${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Subway Tracker server running on http://localhost:${PORT}`);
+  });
 
-// Graceful shutdown
-process.on('SIGINT', () => {
-  db.close();
-  process.exit(0);
-});
+  process.on('SIGINT', () => {
+    db.close();
+    process.exit(0);
+  });
+}
